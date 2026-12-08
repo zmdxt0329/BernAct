@@ -1,0 +1,359 @@
+{
+  "version": "single_field_dual_joint",
+  "seed": 20260922,
+  "domain": {
+    "lo": [
+      -1,
+      -1,
+      -1
+    ],
+    "hi": [
+      1,
+      1,
+      1
+    ],
+    "grid": [
+      1,
+      1,
+      1
+    ],
+    "crop_context": 1.25,
+    "zoom": 0.8,
+    "resolution": 224,
+    "local_scale": 4.0
+  },
+  "vision": {
+    "views": 3,
+    "image_size": 224,
+    "patch_size": 14,
+    "input_channels": 10,
+    "embed_dim": 512,
+    "depth": 8,
+    "intra_view_depth": 4,
+    "num_heads": 8,
+    "output_channels": 128,
+    "language_dim": 512,
+    "dropout": 0.1,
+    "backend": "rvt2_pretrained",
+    "pretrained_checkpoint": "upstream/checkpoints/rvt2/model_99.pth",
+    "freeze_global": true,
+    "local_activation_checkpointing": true,
+    "local_region_chunk_size": 1,
+    "attention_implementation": "sdpa",
+    "freeze_large_local": true,
+    "region_pretrained_stage": "mvt2"
+  },
+  "data": {
+    "scene_bounds": [
+      -0.3,
+      -0.5,
+      0.6,
+      0.7,
+      0.5,
+      1.6
+    ],
+    "finger_position_limits_m": [
+      0.0,
+      0.04
+    ],
+    "channel_order": [
+      "x",
+      "y",
+      "z",
+      "red",
+      "green",
+      "blue",
+      "depth",
+      "view_index",
+      "pixel_row",
+      "pixel_column"
+    ],
+    "local_crops": "predicted_big_local_and_current_measured_eef_both_scale4",
+    "language_features": "frozen_clip_text_tokens",
+    "text_encoder": {
+      "checkpoint": "upstream/checkpoints/clip/RN50.pt",
+      "device": "cpu"
+    },
+    "supervision": {
+      "method": "continuous_pose_v2"
+    },
+    "proprio_fields": [
+      "position_x_normalized",
+      "position_y_normalized",
+      "position_z_normalized",
+      "rotation_col0_x",
+      "rotation_col0_y",
+      "rotation_col0_z",
+      "rotation_col1_x",
+      "rotation_col1_y",
+      "rotation_col1_z",
+      "gripper_open",
+      "finger_position_0_m",
+      "finger_position_1_m",
+      "decision_progress"
+    ],
+    "rendered_storage_dtype": "float16",
+    "coverage_policy": "reject_outside_expert_no_projection",
+    "training_packet": "ROOT config packet_receipt_path; no peg diagnostic cache"
+  },
+  "training": {
+    "unit": "epoch",
+    "global_batch_size": 75,
+    "per_device_batch_size": 75,
+    "use_ddp": false,
+    "last_batch_policy": "complete_7500_rows_exact_full_batches",
+    "optimizer": "torch_adamw_grouped",
+    "optimizer_state_bits": 32,
+    "optimizer_library_version": null,
+    "learning_rate": 0.0003333333333333333,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "epsilon": 1e-08,
+    "weight_decay": 0.0001,
+    "gradient_clip_norm": null,
+    "amp": false,
+    "schedule": "linear_warmup_cosine",
+    "minimum_lr_ratio": 0.01,
+    "cpu_threads": 1,
+    "loss_objective": "TRAIN1500_original_coefficient_coordinates_exact_balanced_physical_loss",
+    "learning_rates": {
+      "heads": 0.0003333333333333333,
+      "readout": 0.0001
+    },
+    "adamw_no_decay": "bias_norm_query",
+    "epochs": 30,
+    "warmup_updates": 100,
+    "save_every_updates": 3000
+  },
+  "numerics": {
+    "bound_dtype": "float64",
+    "floating_comparison_tolerance": 1e-10,
+    "machine_certificate": false
+  },
+  "decoder": {
+    "tau": 0.0,
+    "epsilon": 1e-08,
+    "refinement_steps": 16,
+    "step_size": 1.0,
+    "max_root_expansions": 2048,
+    "max_root_nodes": 4096,
+    "max_depth": 48,
+    "max_roots": 1,
+    "time_limit_s": null,
+    "numeric_workers": 4,
+    "initial_bound_depth": 3,
+    "reuse_center_refinements": true,
+    "region_selection": "final_field"
+  },
+  "experiment": {
+    "expected_trainable_U0_sha256": "78886c8220e15358244f0c540d99b0c990ae66cc197d786f90928de724296d8c",
+    "reader_checkpointing": false,
+    "architecture": {
+      "arm": "field_heatmap",
+      "readout_config": {
+        "input_channels": 128,
+        "embed_dim": 512,
+        "num_heads": 8,
+        "ffn_dim": 2048,
+        "dropout": 0.1,
+        "output_dim": 768,
+        "fusion_depth": 5,
+        "read_depth": 4
+      },
+      "head_config": {
+        "hidden_dims": [
+          1536,
+          2048,
+          2048,
+          2048,
+          1536
+        ]
+      },
+      "trainable_elements": 78450665,
+      "trainable_tensors": 252,
+      "readout_elements": 41863168,
+      "head_elements": 36587497,
+      "b_head_elements": 15891970,
+      "F_head_elements": 17096210,
+      "frontend_sha256": "39affd5ae261d55e7ac7de09e136bb1793b404e32cf12be53a7b5498dd7dd2c6",
+      "legacy_trainable_elements": 74851348,
+      "legacy_trainable_tensors": 224,
+      "position_heatmap_elements": 1636069,
+      "position_heatmap_tensors": 10,
+      "position_head": {
+        "module": "head.position_heatmap",
+        "native": "ConvexUpSample(128,1,14,with_bn=False)",
+        "big_only": true,
+        "logits_shape": [
+          "B",
+          3,
+          224,
+          224
+        ],
+        "logits_precision": "FP32_autocast_disabled",
+        "moment": "native_inverse_distance_joint_product_probability_mean",
+        "moment_precision": "FP64",
+        "initialization_seed": 20261031
+      },
+      "coefficient_link": {
+        "raw_coordinates": "standardized_z_before_external_mu_sigma_once",
+        "shared_g_linear_modes": 3,
+        "b_complement_free_dimensions": 51,
+        "F_free_dimensions": 486,
+        "formula": "z_new=z_old+(((12*qhat-L*mu_b)/sigma_b)-L*z_old)@L",
+        "linear_modes_bounded_by_native_lattice": true,
+        "all_540_globally_free": false
+      },
+      "reader_checkpoint_default": true,
+      "total_elements": 78450665,
+      "total_tensors": 252,
+      "previous_Q_trainable_elements": 76487417,
+      "previous_Q_trainable_tensors": 234,
+      "rotation_correction_elements": 1062424,
+      "rotation_correction_tensors": 12,
+      "rotation_correction": {
+        "module": "head.rotation_correction",
+        "input_order": [
+          "big_q_local_384",
+          "big_globalmax_384",
+          "hand_origin_local_384",
+          "hand_globalmax_384",
+          "detached_reference_R0_9"
+        ],
+        "input_dimensions": 1545,
+        "hidden_dimensions": [
+          512,
+          512
+        ],
+        "output_dimensions": 6,
+        "layers": "LN1545,Linear512,LN512,SiLU,Dropout.1,Linear512,LN512,SiLU,Dropout.1,Linear6",
+        "initialization_seed": 20261032,
+        "initial_rotation": "identity",
+        "precision": "MLP_FP32_autocast_disabled;column_Gram_Schmidt_CPU64",
+        "sampling": "native_pixel_over14_four_neighbor_inverse_distance_out_of_range_zero",
+        "reference": "predicted_q_detached;physical_b_plus_SO3_support_selects_g;R0_detached",
+        "action": "one_global_physical_left_rotation_all_27x2_controls",
+        "physical_formula": "Fpre=muF+sigmaF*zF;Fpost=deltaR@Fpre;zFpost=(Fpost-muF)/sigmaF",
+        "extra_losses": false
+      },
+      "output_coordinates": "standardized final b/F -> external original mu+sigma once",
+      "auxiliary_arm": "rotation_aux",
+      "experiment_variant": "rotation_aux",
+      "previous_C_trainable_elements": 77549841,
+      "previous_C_trainable_tensors": 246,
+      "rotation_auxiliary_elements": 900824,
+      "rotation_auxiliary_tensors": 6,
+      "position_language_adapter_elements": 0,
+      "position_language_adapter_tensors": 0,
+      "rotation_auxiliary": {
+        "module": "head.rotation_auxiliary",
+        "input": "live_original_final_F_SiLU",
+        "input_shape": [
+          "B",
+          27,
+          1536
+        ],
+        "layers": "LN1536,Linear512,SiLU,Linear216",
+        "logits_shape": [
+          "B",
+          27,
+          3,
+          72
+        ],
+        "initialization_seed": 20261033,
+        "precision": "FP32_autocast_disabled",
+        "target": "native_XYZW_xyz_round_wrap_default_sensitive_gimble_fix",
+        "loss": "K*mean_27nodes_3axes_CE/ln72",
+        "K": 0.12227962298349263,
+        "training_diagnostic_only": true,
+        "action_path": "unchanged_b_F_continuous_decoder"
+      },
+      "position_language_adapter": null
+    },
+    "loss_weights": {
+      "lambda_b": 0.5074356460216516,
+      "lambda_F": 0.4925643539783484
+    },
+    "heatmap_loss_weight": 1.0,
+    "field_loss_weight": 1.0,
+    "schema": "original_world_FIELD30_training_recipe_v1",
+    "train_count": 1500,
+    "statistics_split": "train",
+    "loss": "Bpost+.5Fpre+.5Fpost+nativeCE+K*rotation_aux_CE/ln72",
+    "auxiliary_arm": "rotation_aux",
+    "trained_winner_weights_loaded": false,
+    "epochs": 30,
+    "training_count": 1500,
+    "total_updates": 3000,
+    "schedule_total_updates": 3000,
+    "total_training_exposures": 225000,
+    "statistics_count": 1500,
+    "statistics_sha256": "d0e76198e7db6c1e04a2ff7df4c91796698e7c7969df94c65965e5c6b8d0dcb7",
+    "K": 0.12227962298349263,
+    "sigma_b": 0.4908926838341825,
+    "sigma_F": 0.498247990442518,
+    "checkpoint_updates": [
+      3000
+    ],
+    "evaluation_updates": [],
+    "initial_evaluation": false,
+    "intermediate_evaluation": false,
+    "terminal_evaluations": 0,
+    "expected_full_model_U0_sha256": null,
+    "single_gpu_full10_control": {
+      "physical_gpu": 3,
+      "total_rows": 7500,
+      "epochs": 10,
+      "global_batch_size": 75,
+      "updates": 1000,
+      "exposures": 75000,
+      "all_cached_rows_every_epoch": true,
+      "no_gradient_accumulation": true
+    },
+    "field_variant": "original_world_F_world_aux",
+    "raw_parameter_U0_unchanged": true,
+    "physical_parameterization_unchanged_from_original": true,
+    "compute_policy": {
+      "change": "reader activation checkpointing disabled",
+      "reason": "ROOT requested original-world FIELD30 vs BODY30 matched direct reader compute; supported checkpointFalse, no old source modification",
+      "batch_or_algorithm_changed": false,
+      "bitwise_gradient_parity_claim": false,
+      "no_extra_model_pilot": true
+    },
+    "auxiliary_rotation_coordinates": "world",
+    "single_gpu_field30_control": {
+      "physical_gpu": 0,
+      "total_rows": 7500,
+      "epochs": 30,
+      "global_batch_size": 75,
+      "updates": 3000,
+      "exposures": 225000,
+      "all_cached_rows_every_epoch": true,
+      "no_gradient_accumulation": true
+    },
+    "budget_control": "fresh_FIELD30_matched_cosine3000_not_resume",
+    "training_resume": false
+  },
+  "coefficient_head": {
+    "hidden_dims": [
+      1536,
+      2048,
+      2048,
+      2048,
+      1536
+    ]
+  },
+  "joint_readout": {
+    "input_channels": 128,
+    "embed_dim": 512,
+    "num_heads": 8,
+    "ffn_dim": 2048,
+    "dropout": 0.1,
+    "output_dim": 768,
+    "fusion_depth": 5,
+    "read_depth": 4
+  },
+  "auxiliary_rotation_coordinates": "world"
+}

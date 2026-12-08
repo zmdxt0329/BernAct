@@ -1,0 +1,42 @@
+{
+  "model": "BernAct",
+  "checkpoint_epoch": 45,
+  "benchmark": "RLBench",
+  "split": "test",
+  "scope": "Reported results for three evaluation rounds",
+  "protocol": {
+    "tasks": 18,
+    "episodes_per_task_per_round": 25,
+    "rounds": 3,
+    "max_transitions_per_episode": 25
+  },
+  "overall": {
+    "successes": 1190,
+    "episodes": 1350,
+    "success_rate_percent": 88.148148
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "successes": 400,
+      "episodes": 450,
+      "success_rate_percent": 88.888889
+    },
+    {
+      "round": 2,
+      "successes": 399,
+      "episodes": 450,
+      "success_rate_percent": 88.666667
+    },
+    {
+      "round": 3,
+      "successes": 391,
+      "episodes": 450,
+      "success_rate_percent": 86.888889
+    }
+  ],
+  "failure_reasons": {
+    "horizon_exhausted": 136,
+    "native_invalid_action_error": 24
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "field_precision": {
+    "policy": "field_fp32_no_autocast_v1",
+    "gpu_forward_dtype": "float32",
+    "cached_float16_cast": "exact_float32",
+    "parameter_dtype": "float32",
+    "amp": false,
+    "grad_scaler": false,
+    "gradient_clipping": false,
+    "gradient_norm_dtype": "float64_observe_only",
+    "cpu_geometry_and_coefficient_loss": "original_float64",
+    "cuda_matmul_allow_tf32": false,
+    "cudnn_allow_tf32": true
+  }
+}

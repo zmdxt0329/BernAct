@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+directory=$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")
+exec "$directory/../evaluation/dispatch.sh" train main "$@"
