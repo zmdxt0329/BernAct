@@ -23,7 +23,7 @@ Activate this environment before using the launchers, or set `BERNACT_PYTHON` to
 
 - Set `BERNACT_RLBENCH_ROOT` to the extracted [PerAct RLBench benchmark data](https://github.com/NVlabs/RVT#install). Place the benchmark splits in `train/` and `test/`, directly under that directory or under its `raw/` subdirectory.
 - Set `BERNACT_RVT2_WEIGHTS` to the official [RVT-2 model_99.pth](https://huggingface.co/ankgoyal/rvt/tree/f4c52270ebd3041aba0ebd77f43f4e2c4e660287/rvt2) and `BERNACT_CLIP_WEIGHTS` to [CLIP RN50 weights](https://openaipublic.azureedge.net/clip/models/afeb0e10f9e5a86da6080e35cf09123aca3b358a0c3e3b6c78a7b63bc04b6762/RN50.pt).
-- Download the complete `epoch_045/` directory from the BernAct Hugging Face model repository. Pass that directory to `--checkpoint` or set `BERNACT_CHECKPOINT` to it. Keep each file under the name recorded in the manifest. The component files contain the model configuration and the training normalization statistics. The portable evaluator loads those files and recreates the frozen vision layers from the official RVT-2 weights.
+- Download the complete `epoch_045/` directory from the [BernAct model repository on Hugging Face](https://huggingface.co/zmdxt0329/BernAct). Pass that directory to `--checkpoint` or set `BERNACT_CHECKPOINT` to it. Keep each file under the name recorded in the manifest. The component files contain the model configuration and the training normalization statistics. The portable evaluator loads those files and recreates the frozen vision layers from the official RVT-2 weights.
 
 ## Evaluate the main model
 
