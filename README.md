@@ -17,6 +17,7 @@ BernAct learns a continuous Bernstein score field over end-effector position, or
 | Component | Reference setup |
 | --- | --- |
 | OS and interpreter | Ubuntu 22.04.5 LTS, x86-64, Python 3.11.16 |
+| Python dependencies | [Reference versions](requirements-reference.txt) |
 | Torch | PyTorch 2.11.0+cu128, torchvision 0.26.0+cu128 |
 | CUDA | CUDA Toolkit 12.8 for extension builds, NVIDIA driver 595.84 on the reference host |
 | Simulator and display | CoppeliaSim Player 4.1.0, PyRep 4.1.0.3, RLBench 1.2.0, a working X11/OpenGL session |
@@ -24,6 +25,8 @@ BernAct learns a continuous Bernstein score field over end-effector position, or
 | Training GPU memory | Use a 48 GiB-class CUDA GPU for the reference recipe. The full reference run reached about 42.4 GiB reserved by PyTorch on a 48 GiB RTX 4090. |
 
 The memory figures describe the reference runs. The checks and build commands below assume Python 3.11 with `venv`, a working NVIDIA driver, and the full CUDA 12.8 developer toolkit with `nvcc`, cuRAND headers, and static CUDA runtime libraries. On Ubuntu with NVIDIA's package repository configured, install `cuda-toolkit-12-8`. [CUDA installation guide](https://docs.nvidia.com/cuda/archive/12.8.0/cuda-installation-guide-linux/) · [PyTorch builds](https://pytorch.org/get-started/previous-versions/)
+
+The Python pins record the direct dependencies resolved in the environment used to verify the release, including NumPy 2.4.6 and SciPy 1.17.1. The installer resolves transitive dependencies. Pandas, psutil, timeout-decorator, and fvcore were absent from the verification environment. Upstream training or benchmarking entry points may bring their own dependencies.
 
 ### Upstream revisions
 
@@ -61,7 +64,7 @@ mkdir -p "$BERNACT_UPSTREAM"
 nvidia-smi
 nvcc --version
 python -m pip install 'pip==24.0'
-python -m pip install 'setuptools==79.0.1' wheel
+python -m pip install 'setuptools==79.0.1' 'wheel==0.47.0'
 python -m pip install --index-url https://download.pytorch.org/whl/cu128 \
   'torch==2.11.0' 'torchvision==0.26.0'
 ```
@@ -83,11 +86,7 @@ export COPPELIASIM_ROOT="$BERNACT_UPSTREAM/CoppeliaSim_Player_V4_1_0_Ubuntu20_04
 export LD_LIBRARY_PATH="$COPPELIASIM_ROOT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$COPPELIASIM_ROOT"
 
-python -m pip install 'cffi==1.17.1' numpy scipy Pillow einops PyYAML omegaconf \
-  yacs natsort pyquaternion transforms3d matplotlib pandas 'bitsandbytes==0.49.2' \
-  opencv-python-headless tensorboard 'transformers==4.46.3' iopath freetype-py \
-  imageio networkx 'PyOpenGL==3.1.10' 'pyglet<2' trimesh psutil timeout-decorator \
-  fvcore huggingface_hub
+python -m pip install -r requirements-reference.txt
 python -m pip install --no-deps 'pyrender==0.1.45'
 python -m pip install --no-build-isolation "$BERNACT_UPSTREAM/CLIP"
 
@@ -100,7 +99,7 @@ FORCE_CUDA=1 python -m pip install --no-build-isolation --no-deps \
   'git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47'
 ```
 
-BernAct reads RVT and CLIP source assets from these checkouts. The explicit package installs use the reference Python and CUDA stack with the pinned upstream source, avoiding the older default dependency pins in RVT and PyRep. Keep the CoppeliaSim directory writable during the PyRep install. [RVT installation notes](https://github.com/NVlabs/RVT#install) · [PyRep installation notes](https://github.com/stepjam/PyRep#install)
+BernAct reads RVT and CLIP source assets from these checkouts. The explicit package installs use the reference Python and CUDA stack with the pinned upstream source. Install `pyrender` with `--no-deps` to keep the reference PyOpenGL 3.1.10. The `pyrender` package metadata specifies PyOpenGL 3.1.0. Keep the CoppeliaSim directory writable during the PyRep install. [RVT installation notes](https://github.com/NVlabs/RVT#install) · [PyRep installation notes](https://github.com/stepjam/PyRep#install)
 
 Run the following checks from an X11 session that can access the GPU. Use that session's `DISPLAY` and `XAUTHORITY` when launching through SSH.
 
@@ -219,7 +218,7 @@ plan=$(./evaluation/run --prepare "$campaign" --devices 0 \
 ./evaluation/run --plan-file "$plan"
 ```
 
-The launcher starts the controller in the background. View its progress and inspect the individual tasks and episodes once the run finishes.
+The plan records exact source file hashes. Prepare a fresh plan after changing the checkout. The launcher starts the controller in the background. View its progress and inspect the individual tasks and episodes once the run finishes.
 
 ```bash
 tail -f "evaluation/runtime/native/$campaign/controller.log"
