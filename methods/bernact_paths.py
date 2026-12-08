@@ -9,27 +9,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT.parent
-METHODS = ROOT / 'methods'
-DATA = Path(os.environ.get('BERNACT_DATA', WORKSPACE / 'data')).expanduser().absolute()
-UPSTREAM = Path(os.environ.get('BERNACT_UPSTREAM', WORKSPACE / 'upstream')).expanduser().absolute()
-VENDOR = WORKSPACE / 'envs/vendor'
+METHODS = ROOT / "methods"
+DATA = Path(os.environ.get("BERNACT_DATA", WORKSPACE / "data")).expanduser().absolute()
+UPSTREAM = (
+    Path(os.environ.get("BERNACT_UPSTREAM", WORKSPACE / "upstream"))
+    .expanduser()
+    .absolute()
+)
+VENDOR = WORKSPACE / "envs/vendor"
 
-SOLVER = METHODS / 'action_solver'
-SOLVER_POLICIES = SOLVER / 'solver_recovery'
-FIELD_C1 = SOLVER / 'local_action_field/field_c1'
-PLANAR_CUBE_DECODER = SOLVER / 'coarse_localization/plane_decoder.py'
-NATIVE_CUBE_DECODER = SOLVER / 'coarse_localization/native_cube_decoder.py'
-MEMORY = METHODS / 'spatial_memory'
-JOINT_TRAINING = METHODS / 'joint_training'
-DRIVER_SUPPORT = METHODS / 'runtime_environment'
-EVAL_CODE = ROOT / 'evaluation'
-EVAL_NATIVE = EVAL_CODE / 'native_simulation'
-TRAIN_CODE = ROOT / 'training'
-WEIGHTS = ROOT / 'checkpoints'
-RESULTS = ROOT / 'results'
-FFMPEG = UPSTREAM / 'ffmpeg/ffmpeg-linux64-v4.2.2'
+SOLVER = METHODS / "action_solver"
+SOLVER_POLICIES = SOLVER / "solver_recovery"
+FIELD_C1 = SOLVER / "local_action_field/field_c1"
+PLANAR_CUBE_DECODER = SOLVER / "coarse_localization/plane_decoder.py"
+NATIVE_CUBE_DECODER = SOLVER / "coarse_localization/native_cube_decoder.py"
+MEMORY = METHODS / "spatial_memory"
+JOINT_TRAINING = METHODS / "joint_training"
+DRIVER_SUPPORT = METHODS / "runtime_environment"
+EVAL_CODE = ROOT / "evaluation"
+EVAL_NATIVE = EVAL_CODE / "native_simulation"
+TRAIN_CODE = ROOT / "training"
+WEIGHTS = ROOT / "checkpoints"
+RESULTS = ROOT / "results"
+FFMPEG = UPSTREAM / "ffmpeg/ffmpeg-linux64-v4.2.2"
 
-EXTERNAL_ROOTS = {'$DATA': DATA, '$UPSTREAM': UPSTREAM, '$WORKSPACE': WORKSPACE}
+EXTERNAL_ROOTS = {"$DATA": DATA, "$UPSTREAM": UPSTREAM, "$WORKSPACE": WORKSPACE}
 
 
 def artifact_path(value):
@@ -66,7 +70,9 @@ def _digest_at_stat(path, device, inode, size, mtime_ns, ctime_ns):
 def file_digest(path):
     path = Path(path).resolve(strict=True)
     stat = path.stat()
-    return _digest_at_stat(path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return _digest_at_stat(
+        path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+    )
 
 
 @lru_cache(maxsize=4)
@@ -86,5 +92,7 @@ def matches_source(value, expected):
     pairs = METHODS / "source_migrations.json"
     if not pairs.is_file():
         return False
-    originals = _migration_pairs(pairs.stat().st_mtime_ns).get(relative_reference(path), {})
+    originals = _migration_pairs(pairs.stat().st_mtime_ns).get(
+        relative_reference(path), {}
+    )
     return observed == originals.get(expected)

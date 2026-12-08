@@ -18,7 +18,9 @@ _NATIVE_PATH = Path(__file__).resolve().with_name("native_cube_decoder.py")
 _NATIVE_SHA256 = "641cdad871411ea5e17a84a109b3a5e9d889ba8d03d83595ec6eacd480ef4ae0"
 if hashlib.sha256(_NATIVE_PATH.read_bytes()).hexdigest() != _NATIVE_SHA256:
     raise RuntimeError("Original exact native decoder source fingerprint differs")
-_SPEC = importlib.util.spec_from_file_location("_plane_original_native_decoder", _NATIVE_PATH)
+_SPEC = importlib.util.spec_from_file_location(
+    "_plane_original_native_decoder", _NATIVE_PATH
+)
 _native = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_native)
 
@@ -26,8 +28,9 @@ _PLANE_KERNEL = None
 _COMBINE_KERNEL = None
 
 
-def _plane_contributions_kernel(heatmaps, indices, weights, planes,
-                                PIXELS: tl.constexpr, BLOCK: tl.constexpr):
+def _plane_contributions_kernel(
+    heatmaps, indices, weights, planes, PIXELS: tl.constexpr, BLOCK: tl.constexpr
+):
     element = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     row = tl.program_id(1)
     valid = element < 3 * PIXELS
@@ -51,9 +54,16 @@ def _plane_contributions_kernel(heatmaps, indices, weights, planes,
     tl.store(planes + row * 3 * PIXELS + element, value, valid)
 
 
-def _combine_plane_kernel(planes, scores, N: tl.constexpr, S: tl.constexpr,
-                          AXIS0: tl.constexpr, AXIS1: tl.constexpr,
-                          AXIS2: tl.constexpr, BLOCK: tl.constexpr):
+def _combine_plane_kernel(
+    planes,
+    scores,
+    N: tl.constexpr,
+    S: tl.constexpr,
+    AXIS0: tl.constexpr,
+    AXIS1: tl.constexpr,
+    AXIS2: tl.constexpr,
+    BLOCK: tl.constexpr,
+):
     point = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     row = tl.program_id(1)
     valid = point < N
@@ -146,22 +156,29 @@ class PlanarCubeDecoder(_native.NativeCubeDecoder):
                 # integer weight bits so signed zeros cannot pass as equal.
                 reference_i = indices[view].select(axis, 0).unsqueeze(axis)
                 reference_w = weight_bits[view].select(axis, 0).unsqueeze(axis)
-                if (torch.equal(indices[view], reference_i.expand_as(indices[view]))
-                        and torch.equal(weight_bits[view], reference_w.expand_as(weight_bits[view]))):
+                if torch.equal(
+                    indices[view], reference_i.expand_as(indices[view])
+                ) and torch.equal(
+                    weight_bits[view], reference_w.expand_as(weight_bits[view])
+                ):
                     axes.append(axis)
                     break
             else:
                 self.fallback_reason = "native cache is not exactly axis invariant"
                 return False
 
-        self._plane_indices = torch.stack([
-            indices[view].select(axis, 0).reshape(s * s, 4)
-            for view, axis in enumerate(axes)
-        ])
-        self._plane_weights = torch.stack([
-            weights[view].select(axis, 0).reshape(s * s, 4)
-            for view, axis in enumerate(axes)
-        ])
+        self._plane_indices = torch.stack(
+            [
+                indices[view].select(axis, 0).reshape(s * s, 4)
+                for view, axis in enumerate(axes)
+            ]
+        )
+        self._plane_weights = torch.stack(
+            [
+                weights[view].select(axis, 0).reshape(s * s, 4)
+                for view, axis in enumerate(axes)
+            ]
+        )
         self.plane_axes = tuple(axes)
         self.mode = "planar"
         self.fallback_reason = None
@@ -173,11 +190,15 @@ class PlanarCubeDecoder(_native.NativeCubeDecoder):
         for view in range(3):
             flat = maps[:, view].reshape(len(maps), -1)
             gathered = torch.gather(
-                flat, 1, self._plane_indices[view].reshape(1, -1).expand(len(maps), -1))
+                flat, 1, self._plane_indices[view].reshape(1, -1).expand(len(maps), -1)
+            )
             values = gathered.reshape(len(maps), s * s, 4, 1)
             # Use CPU's original native sum arithmetic, which differs from CUDA.
-            planes.append((values * self._plane_weights[view][None, :, :, None])
-                          .sum(2).reshape(len(maps), s * s))
+            planes.append(
+                (values * self._plane_weights[view][None, :, :, None])
+                .sum(2)
+                .reshape(len(maps), s * s)
+            )
         for start in range(0, self.point_count, 65536):
             end = min(start + 65536, self.point_count)
             point = torch.arange(start, end, device=maps.device)
@@ -185,31 +206,49 @@ class PlanarCubeDecoder(_native.NativeCubeDecoder):
             for row in range(len(maps)):
                 # The original mean sees contiguous [3, chunk, 1] features and
                 # a strided last reduction dimension after permuting.
-                features = torch.stack([
-                    planes[view][row, offsets[axis]]
-                    for view, axis in enumerate(self.plane_axes)
-                ])[:, :, None]
+                features = torch.stack(
+                    [
+                        planes[view][row, offsets[axis]]
+                        for view, axis in enumerate(self.plane_axes)
+                    ]
+                )[:, :, None]
                 scores[row, start:end] = features.permute(2, 1, 0).mean(-1)[0]
 
     def _scores(self, maps):
         if not self._planar_cache(maps):
             return super()._scores(maps)
         maps = maps.contiguous()
-        scores = torch.empty((len(maps), self.point_count), dtype=torch.float32,
-                             device=maps.device)
+        scores = torch.empty(
+            (len(maps), self.point_count), dtype=torch.float32, device=maps.device
+        )
         if maps.device.type == "cpu":
             self._cpu_scores(maps, scores)
         else:
             plane_kernel, combine_kernel = _cuda_kernels()
-            pixels = self.resolution ** 2
-            planes = torch.empty((len(maps), 3, pixels), dtype=torch.float32,
-                                 device=maps.device)
+            pixels = self.resolution**2
+            planes = torch.empty(
+                (len(maps), 3, pixels), dtype=torch.float32, device=maps.device
+            )
             plane_kernel[((3 * pixels + 255) // 256, len(maps))](
-                maps, self._plane_indices, self._plane_weights, planes,
-                PIXELS=pixels, BLOCK=256, num_warps=4, enable_fp_fusion=False)
+                maps,
+                self._plane_indices,
+                self._plane_weights,
+                planes,
+                PIXELS=pixels,
+                BLOCK=256,
+                num_warps=4,
+                enable_fp_fusion=False,
+            )
             combine_kernel[((self.point_count + 255) // 256, len(maps))](
-                planes, scores, N=self.point_count, S=self.resolution,
-                AXIS0=self.plane_axes[0], AXIS1=self.plane_axes[1],
-                AXIS2=self.plane_axes[2], BLOCK=256,
-                num_warps=4, enable_fp_fusion=False)
+                planes,
+                scores,
+                N=self.point_count,
+                S=self.resolution,
+                AXIS0=self.plane_axes[0],
+                AXIS1=self.plane_axes[1],
+                AXIS2=self.plane_axes[2],
+                BLOCK=256,
+                num_warps=4,
+                enable_fp_fusion=False,
+            )
         return scores

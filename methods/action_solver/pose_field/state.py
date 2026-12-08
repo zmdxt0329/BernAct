@@ -11,10 +11,18 @@ import torch
 
 
 PROPRIO_FIELDS = (
-    "position_x_normalized", "position_y_normalized", "position_z_normalized",
-    "rotation_col0_x", "rotation_col0_y", "rotation_col0_z",
-    "rotation_col1_x", "rotation_col1_y", "rotation_col1_z",
-    "gripper_open", "finger_position_0_m", "finger_position_1_m",
+    "position_x_normalized",
+    "position_y_normalized",
+    "position_z_normalized",
+    "rotation_col0_x",
+    "rotation_col0_y",
+    "rotation_col0_z",
+    "rotation_col1_x",
+    "rotation_col1_y",
+    "rotation_col1_z",
+    "gripper_open",
+    "finger_position_0_m",
+    "finger_position_1_m",
     "decision_progress",
 )
 PROPRIO_DIM = len(PROPRIO_FIELDS)
@@ -37,9 +45,12 @@ def _real_tensor(value, name, *, allow_bool=False):
 def _decision_index(value, name):
     if isinstance(value, Integral) and not isinstance(value, bool):
         return int(value)
-    if (isinstance(value, torch.Tensor) and value.ndim == 0
-            and value.dtype in (torch.int8, torch.int16, torch.int32,
-                                torch.int64, torch.uint8)):
+    if (
+        isinstance(value, torch.Tensor)
+        and value.ndim == 0
+        and value.dtype
+        in (torch.int8, torch.int16, torch.int32, torch.int64, torch.uint8)
+    ):
         return int(value)
     raise ValueError(f"{name} must be an integer scalar")
 
@@ -54,8 +65,9 @@ def validate_proprio(proprio):
     if proprio.shape != (PROPRIO_DIM,):
         raise ValueError(f"proprio must have shape [{PROPRIO_DIM}]")
     columns = torch.stack((proprio[3:6], proprio[6:9]), dim=-1)
-    if not torch.allclose(columns.T @ columns, torch.eye(2),
-                          atol=_ROTATION_ATOL, rtol=0):
+    if not torch.allclose(
+        columns.T @ columns, torch.eye(2), atol=_ROTATION_ATOL, rtol=0
+    ):
         raise ValueError("proprio rotation columns must be orthonormal (atol=1e-4)")
     if proprio[9] != 0 and proprio[9] != 1:
         raise ValueError("proprio gripper_open must be 0 or 1")
@@ -66,9 +78,16 @@ def validate_proprio(proprio):
     return proprio
 
 
-def build_proprio(*, position_world, rotation_world, gripper_open,
-                 finger_positions, decision_step, decision_horizon,
-                 scene_bounds):
+def build_proprio(
+    *,
+    position_world,
+    rotation_world,
+    gripper_open,
+    finger_positions,
+    decision_step,
+    decision_horizon,
+    scene_bounds,
+):
     """Pack a current observation into CPU float32 [13] in PROPRIO_FIELDS order.
 
     World position uses the same center and longest-side scale as rendered
@@ -85,11 +104,14 @@ def build_proprio(*, position_world, rotation_world, gripper_open,
         raise ValueError("position_world must have shape [3]")
     if rotation.shape != (3, 3):
         raise ValueError("rotation_world must have shape [3,3]")
-    if (not torch.allclose(rotation.T @ rotation, torch.eye(3),
-                           atol=_ROTATION_ATOL, rtol=0)
-            or not torch.isclose(torch.linalg.det(rotation), torch.tensor(1.),
-                                 atol=_ROTATION_ATOL, rtol=0)):
-        raise ValueError("rotation_world must be SO(3): orthogonal with determinant +1 (atol=1e-4)")
+    if not torch.allclose(
+        rotation.T @ rotation, torch.eye(3), atol=_ROTATION_ATOL, rtol=0
+    ) or not torch.isclose(
+        torch.linalg.det(rotation), torch.tensor(1.0), atol=_ROTATION_ATOL, rtol=0
+    ):
+        raise ValueError(
+            "rotation_world must be SO(3): orthogonal with determinant +1 (atol=1e-4)"
+        )
     if fingers.shape != (2,) or torch.any(fingers < 0):
         raise ValueError("finger_positions must be nonnegative meters with shape [2]")
     if opened.ndim != 0 or (opened != 0 and opened != 1):
@@ -102,10 +124,22 @@ def build_proprio(*, position_world, rotation_world, gripper_open,
     step = _decision_index(decision_step, "decision_step")
     horizon = _decision_index(decision_horizon, "decision_horizon")
     if horizon < 2 or not 0 <= step < horizon:
-        raise ValueError("Require decision_horizon >= 2 and 0 <= decision_step < decision_horizon")
-    position_normalized = ((position - bounds.mean(dim=0))
-                           * (2 / (bounds[1] - bounds[0]).max()))
+        raise ValueError(
+            "Require decision_horizon >= 2 and 0 <= decision_step < decision_horizon"
+        )
+    position_normalized = (position - bounds.mean(dim=0)) * (
+        2 / (bounds[1] - bounds[0]).max()
+    )
     progress = torch.tensor([1 - 2 * step / (horizon - 1)], dtype=torch.float32)
-    return validate_proprio(torch.cat((position_normalized, rotation[:, 0],
-                                      rotation[:, 1], opened.reshape(1),
-                                      fingers, progress)))
+    return validate_proprio(
+        torch.cat(
+            (
+                position_normalized,
+                rotation[:, 0],
+                rotation[:, 1],
+                opened.reshape(1),
+                fingers,
+                progress,
+            )
+        )
+    )

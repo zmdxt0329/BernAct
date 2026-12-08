@@ -1,4 +1,5 @@
 """Analytic maximization of one trace over SO(3), using float64 SVD."""
+
 import numpy as np
 
 
@@ -15,7 +16,9 @@ def best_rotation(F):
     h = s[..., 0] + s[..., 1] + sign * s[..., 2]
     if not np.isfinite(h).all() or not np.isfinite(R).all():
         raise FloatingPointError("nonfinite rotation solution")
-    if not np.allclose(np.swapaxes(R,-1,-2)@R,np.eye(3),rtol=0,atol=1e-10) or not np.allclose(np.linalg.det(R),1,rtol=0,atol=1e-10):
+    if not np.allclose(
+        np.swapaxes(R, -1, -2) @ R, np.eye(3), rtol=0, atol=1e-10
+    ) or not np.allclose(np.linalg.det(R), 1, rtol=0, atol=1e-10):
         raise FloatingPointError("SVD did not produce a valid SO(3) rotation")
     return h, R
 

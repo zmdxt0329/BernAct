@@ -18,8 +18,14 @@ from bernact_paths import UPSTREAM, WORKSPACE, artifact_path
 
 
 CONTEXT_LENGTH = 77
-_TEXT_FIELDS = frozenset({"token_embedding.weight", "positional_embedding",
-                          "ln_final.weight", "ln_final.bias"})
+_TEXT_FIELDS = frozenset(
+    {
+        "token_embedding.weight",
+        "positional_embedding",
+        "ln_final.weight",
+        "ln_final.bias",
+    }
+)
 
 
 def _import_local_source(path):
@@ -50,9 +56,12 @@ def _read_text_state_dict(checkpoint):
         del archive
     if not isinstance(state, Mapping):
         raise ValueError("Local CLIP checkpoint must contain a state dictionary")
-    text_state = {name: value for name, value in state.items()
-                  if isinstance(name, str)
-                  and (name in _TEXT_FIELDS or name.startswith("transformer."))}
+    text_state = {
+        name: value
+        for name, value in state.items()
+        if isinstance(name, str)
+        and (name in _TEXT_FIELDS or name.startswith("transformer."))
+    }
     if any(not isinstance(value, torch.Tensor) for value in text_state.values()):
         raise ValueError("CLIP text weights must be tensors")
     return text_state
@@ -64,8 +73,9 @@ class _CLIPTextTower(nn.Module):
     def __init__(self, source, *, width, layers, vocab_size):
         super().__init__()
         mask = torch.full((CONTEXT_LENGTH, CONTEXT_LENGTH), float("-inf")).triu_(1)
-        self.transformer = source.Transformer(width=width, layers=layers,
-                                              heads=width // 64, attn_mask=mask)
+        self.transformer = source.Transformer(
+            width=width, layers=layers, heads=width // 64, attn_mask=mask
+        )
         self.token_embedding = nn.Embedding(vocab_size, width)
         self.positional_embedding = nn.Parameter(torch.empty(CONTEXT_LENGTH, width))
         self.ln_final = source.LayerNorm(width)
@@ -73,35 +83,51 @@ class _CLIPTextTower(nn.Module):
 
 def _load_text_components(checkpoint, *, workspace_root, expected_dim):
     """Internal loading boundary; imports only workspace-local upstream files."""
-    source_root = (UPSTREAM if workspace_root == WORKSPACE else workspace_root / "upstream") / "CLIP/clip"
+    source_root = (
+        UPSTREAM if workspace_root == WORKSPACE else workspace_root / "upstream"
+    ) / "CLIP/clip"
     bpe_path = source_root / "bpe_simple_vocab_16e6.txt.gz"
     if not bpe_path.is_file():
-        raise FileNotFoundError(f"Local CLIP tokenizer vocabulary does not exist: {bpe_path}")
+        raise FileNotFoundError(
+            f"Local CLIP tokenizer vocabulary does not exist: {bpe_path}"
+        )
     state = _read_text_state_dict(checkpoint)
     missing = _TEXT_FIELDS - state.keys()
     if missing:
         raise ValueError(f"CLIP checkpoint lacks text weights: {sorted(missing)}")
     positional = state["positional_embedding"]
     embedding = state["token_embedding.weight"]
-    if (positional.ndim != 2 or tuple(positional.shape) != (CONTEXT_LENGTH, expected_dim)
-            or embedding.ndim != 2 or embedding.shape[1] != expected_dim
-            or embedding.shape[0] < 2
-            or tuple(state["ln_final.weight"].shape) != (expected_dim,)
-            or tuple(state["ln_final.bias"].shape) != (expected_dim,)):
-        raise ValueError(f"CLIP text checkpoint must have 77 positions and width {expected_dim}")
+    if (
+        positional.ndim != 2
+        or tuple(positional.shape) != (CONTEXT_LENGTH, expected_dim)
+        or embedding.ndim != 2
+        or embedding.shape[1] != expected_dim
+        or embedding.shape[0] < 2
+        or tuple(state["ln_final.weight"].shape) != (expected_dim,)
+        or tuple(state["ln_final.bias"].shape) != (expected_dim,)
+    ):
+        raise ValueError(
+            f"CLIP text checkpoint must have 77 positions and width {expected_dim}"
+        )
     if expected_dim % 64:
         raise ValueError("Official CLIP text width must be divisible by 64")
     try:
-        blocks = sorted({int(name.split(".")[2]) for name in state
-                         if name.startswith("transformer.resblocks.")})
+        blocks = sorted(
+            {
+                int(name.split(".")[2])
+                for name in state
+                if name.startswith("transformer.resblocks.")
+            }
+        )
     except (ValueError, IndexError) as error:
         raise ValueError("Invalid CLIP text Transformer state keys") from error
     if not blocks or blocks != list(range(len(blocks))):
         raise ValueError("CLIP checkpoint requires contiguous text Transformer blocks")
 
     source = _import_local_source(source_root / "model.py")
-    tower = _CLIPTextTower(source, width=expected_dim, layers=len(blocks),
-                           vocab_size=embedding.shape[0])
+    tower = _CLIPTextTower(
+        source, width=expected_dim, layers=len(blocks), vocab_size=embedding.shape[0]
+    )
     tower.load_state_dict(state, strict=True)
     del state
     tokenizer_source = _import_local_source(source_root / "simple_tokenizer.py")
@@ -121,15 +147,24 @@ class FrozenCLIPTextEncoder:
     image/text embedding width. The cache belongs to this checkpoint instance.
     """
 
-    def __init__(self, checkpoint, *, workspace_root=None, device="cpu", expected_dim=512):
-        if (isinstance(expected_dim, bool) or not isinstance(expected_dim, int)
-                or expected_dim <= 0):
+    def __init__(
+        self, checkpoint, *, workspace_root=None, device="cpu", expected_dim=512
+    ):
+        if (
+            isinstance(expected_dim, bool)
+            or not isinstance(expected_dim, int)
+            or expected_dim <= 0
+        ):
             raise ValueError("expected_dim must be a positive integer")
-        self.workspace_root = (WORKSPACE
-                               if workspace_root is None
-                               else Path(workspace_root).expanduser().resolve())
+        self.workspace_root = (
+            WORKSPACE
+            if workspace_root is None
+            else Path(workspace_root).expanduser().resolve()
+        )
         path = Path(checkpoint).expanduser()
-        self.checkpoint = artifact_path(path if path.is_absolute() else self.workspace_root / path).resolve()
+        self.checkpoint = artifact_path(
+            path if path.is_absolute() else self.workspace_root / path
+        ).resolve()
         self.device = torch.device(device)
         self.expected_dim = expected_dim
         self._model = None
@@ -147,7 +182,9 @@ class FrozenCLIPTextEncoder:
         """
         if self._signature is None:
             if not self.checkpoint.is_file():
-                raise FileNotFoundError(f"Local CLIP checkpoint file does not exist: {self.checkpoint}")
+                raise FileNotFoundError(
+                    f"Local CLIP checkpoint file does not exist: {self.checkpoint}"
+                )
             digest = hashlib.sha256()
             with self.checkpoint.open("rb") as checkpoint_file:
                 for chunk in iter(lambda: checkpoint_file.read(1024 * 1024), b""):
@@ -166,13 +203,17 @@ class FrozenCLIPTextEncoder:
         if self._model is not None:
             return
         if not self.checkpoint.is_file():
-            raise FileNotFoundError(f"Local CLIP checkpoint file does not exist: {self.checkpoint}")
+            raise FileNotFoundError(
+                f"Local CLIP checkpoint file does not exist: {self.checkpoint}"
+            )
         # All construction/checkpoint reads happen on CPU. Restore its RNG so
         # the first cache miss cannot change training/dropout randomness; CUDA
         # generators are never sampled or initialized by this loading context.
         with torch.random.fork_rng(devices=[]):
             model, tokenizer = _load_text_components(
-                self.checkpoint, workspace_root=self.workspace_root, expected_dim=self.expected_dim,
+                self.checkpoint,
+                workspace_root=self.workspace_root,
+                expected_dim=self.expected_dim,
             )
         model = model.float().to(self.device).eval()
         model.requires_grad_(False)
@@ -186,21 +227,30 @@ class FrozenCLIPTextEncoder:
             return self._cache[text].clone()
         self._ensure_loaded()
         tokenizer, model = self._tokenizer, self._model
-        ids = ([tokenizer.encoder["<|startoftext|>"]]
-               + tokenizer.encode(text) + [tokenizer.encoder["<|endoftext|>"]])
+        ids = (
+            [tokenizer.encoder["<|startoftext|>"]]
+            + tokenizer.encode(text)
+            + [tokenizer.encoder["<|endoftext|>"]]
+        )
         if len(ids) > CONTEXT_LENGTH:
-            raise ValueError("CLIP text exceeds 77 tokens including SOT/EOT (75 content tokens); "
-                             "truncation is disabled")
+            raise ValueError(
+                "CLIP text exceeds 77 tokens including SOT/EOT (75 content tokens); "
+                "truncation is disabled"
+            )
         tokens = torch.zeros((1, CONTEXT_LENGTH), dtype=torch.long, device=self.device)
-        tokens[0, :len(ids)] = torch.tensor(ids, dtype=torch.long, device=self.device)
+        tokens[0, : len(ids)] = torch.tensor(ids, dtype=torch.long, device=self.device)
         with torch.no_grad():
             hidden = model.token_embedding(tokens)
             hidden = hidden + model.positional_embedding.to(dtype=hidden.dtype)
             hidden = model.transformer(hidden.permute(1, 0, 2)).permute(1, 0, 2)
             hidden = model.ln_final(hidden)
             if tuple(hidden.shape) != (1, CONTEXT_LENGTH, self.expected_dim):
-                raise ValueError(f"CLIP hidden states must have shape [1,77,{self.expected_dim}]")
-            features = hidden[0].detach().to(device="cpu", dtype=torch.float32).contiguous()
+                raise ValueError(
+                    f"CLIP hidden states must have shape [1,77,{self.expected_dim}]"
+                )
+            features = (
+                hidden[0].detach().to(device="cpu", dtype=torch.float32).contiguous()
+            )
             if not torch.isfinite(features).all():
                 raise ValueError("CLIP hidden states must be finite")
         self._cache[text] = features

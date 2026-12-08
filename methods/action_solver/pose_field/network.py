@@ -1,4 +1,5 @@
 """Tensor representations and packing of scalar and matrix field coefficients."""
+
 from dataclasses import dataclass
 
 import torch
@@ -11,8 +12,11 @@ class TorchField:
 
     def numpy_field(self, batch: int, region: int):
         from .field import PoseField
-        return PoseField(self.b[batch, region].detach().double().cpu().numpy(),
-                         self.F[batch, region].detach().double().cpu().numpy())
+
+        return PoseField(
+            self.b[batch, region].detach().double().cpu().numpy(),
+            self.F[batch, region].detach().double().cpu().numpy(),
+        )
 
 
 @dataclass
@@ -25,5 +29,7 @@ def pack_field(raw):
     leading = raw.shape[:-1]
     if raw.shape[-1] != 540:
         raise ValueError("Expected 540 field coefficients per region")
-    return TorchField(raw[..., :54].reshape(*leading, 3, 3, 3, 2),
-                      raw[..., 54:].reshape(*leading, 3, 3, 3, 2, 3, 3))
+    return TorchField(
+        raw[..., :54].reshape(*leading, 3, 3, 3, 2),
+        raw[..., 54:].reshape(*leading, 3, 3, 3, 2, 3, 3),
+    )

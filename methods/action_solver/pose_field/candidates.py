@@ -11,11 +11,16 @@ class Candidate:
     cell_id: str
 
     def __post_init__(self):
-        for name in ('p','R'):
-            value=np.array(getattr(self,name),dtype=np.float64,copy=True)
+        for name in ("p", "R"):
+            value = np.array(getattr(self, name), dtype=np.float64, copy=True)
             value.setflags(write=False)
-            object.__setattr__(self,name,value)
+            object.__setattr__(self, name, value)
 
     def as_dict(self):
-        return {'p':self.p.tolist(),'R':self.R.tolist(),'g':self.g,
-                'score':self.score,'cell_id':self.cell_id}
+        return {
+            "p": self.p.tolist(),
+            "R": self.R.tolist(),
+            "g": self.g,
+            "score": self.score,
+            "cell_id": self.cell_id,
+        }
